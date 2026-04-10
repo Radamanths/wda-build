@@ -28,7 +28,6 @@ jobs:
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          DEVICE_UDID: ${{ github.event.inputs.device_udid }}
         run: |
           # Create build keychain
           security create-keychain -p "buildpass" build.keychain
@@ -37,29 +36,26 @@ jobs:
           security unlock-keychain -p "buildpass" build.keychain
           security set-keychain-settings -lut 21600 build.keychain
 
-          # Fetch cert and provisioning profile via fastlane
-          cat > Gemfile << 'EOF'
-          source "https://rubygems.org"
-          gem "fastlane"
-          EOF
+          # Run fastlane from a separate directory
+          mkdir -p /tmp/fastlane_setup
+          cd /tmp/fastlane_setup
 
-          cat > Fastfile << EOF
+          cat > Fastfile << FASTEOF
           lane :setup do
             cert(
               username: ENV["APPLE_ID"],
               password: ENV["APPLE_PASSWORD"],
-              keychain_path: "build.keychain",
+              keychain_path: "$PWD/../build.keychain",
               keychain_password: "buildpass",
               development: true,
-              output_path: "."
+              output_path: "/tmp/fastlane_setup"
             )
             sigh(
               username: ENV["APPLE_ID"],
               password: ENV["APPLE_PASSWORD"],
               app_identifier: "com.facebook.WebDriverAgentRunner.xctrunner",
               development: true,
-              adhoc: false,
-              output_path: ".",
+              output_path: "/tmp/fastlane_setup",
               filename: "wda_runner.mobileprovision"
             )
             sigh(
@@ -67,19 +63,18 @@ jobs:
               password: ENV["APPLE_PASSWORD"],
               app_identifier: "com.facebook.WebDriverAgentRunner",
               development: true,
-              adhoc: false,
-              output_path: ".",
+              output_path: "/tmp/fastlane_setup",
               filename: "wda.mobileprovision"
             )
           end
-          EOF
+          FASTEOF
 
-          bundle exec fastlane setup
-          ls -la *.mobileprovision *.cer *.p12 2>/dev/null || true
+          fastlane setup
 
           # Install provisioning profiles
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles/
-          cp *.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/ 2>/dev/null || true
+          cp /tmp/fastlane_setup/*.mobileprovision ~/Library/MobileDevice/Provisioning\ Profiles/
+          ls ~/Library/MobileDevice/Provisioning\ Profiles/
 
       - name: Build WDA
         env:
