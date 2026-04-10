@@ -1,0 +1,49 @@
+name: Build WDA IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout WDA
+        uses: actions/checkout@v4
+        with:
+          repository: appium/WebDriverAgent
+          ref: v11.4.1
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+
+      - name: Build WDA for real device (ad-hoc)
+        run: |
+          xcodebuild build-for-testing \
+            -project WebDriverAgent.xcodeproj \
+            -scheme WebDriverAgentRunner \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath DerivedData \
+            CODE_SIGNING_ALLOWED=YES \
+            CODE_SIGN_IDENTITY="-" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            DEVELOPMENT_TEAM="" \
+            -allowProvisioningUpdates || true
+          
+          # Find the built .app
+          APP_PATH=$(find DerivedData -name "WebDriverAgentRunner-Runner.app" -not -path "*.dSYM*" | head -1)
+          echo "Found app: $APP_PATH"
+          
+          # Package as IPA
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r WebDriverAgent.ipa Payload/
+          echo "IPA created: $(du -sh WebDriverAgent.ipa)"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebDriverAgent-IPA
+          path: WebDriverAgent.ipa
+          retention-days: 7
