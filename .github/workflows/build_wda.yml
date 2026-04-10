@@ -19,9 +19,7 @@ jobs:
           ref: v11.4.1
 
       - name: Install dependencies
-        run: |
-          gem install fastlane --no-document
-          pip3 install requests
+        run: gem install fastlane --no-document
 
       - name: Setup Xcode
         run: sudo xcode-select --switch /Applications/Xcode.app
